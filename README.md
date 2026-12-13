@@ -6,7 +6,7 @@ A simple Ruby script to build, push, and clean up gems in one step.
 
 Given a list of directories, or the current one where none is named, `gem-publish`:
 
-1. Stops, building and pushing nothing, unless every directory is a git checkout in which nothing its gems are built from is uncommitted or untracked (`git status --porcelain`).
+1. Stops, building and pushing nothing, unless every directory is a git checkout in which nothing its gems are built from is uncommitted or untracked (`git status --porcelain`), and whose `HEAD` is the commit tagged `v<version>` for the version of each gem built there.
 2. Makes all files readable (`chmod -R a+rX .`) in each, so nothing is left out of a build because of restrictive permissions.
 3. Builds a gem from every `*.gemspec` in each directory (`Gem::Package.build`), from the same specification it checked, stopping before any push where one fails to build.
 4. Asks once for a multifactor authentication code, where more than one gem was built in total.
@@ -82,6 +82,28 @@ Other files don't count: notes kept beside the code, another component of the sa
 
 It's all or nothing: one dirty directory stops the whole run, clean ones included, so a sweep never publishes part of its list. Commit, stash, or remove the files and run it again.
 
+### Untagged versions
+
+A clean checkout can still be the wrong commit: the next version, committed on its branch and not yet merged or tagged, passes the check above. So `gem-publish` also stops unless each directory's `HEAD` is exactly the commit which the tag `v<version>` points to, `<version>` being the version of each gemspec there, and checks each version where a directory's gemspecs give more than one. Where the tag is missing, or is on another commit, it names the directory and what it found:
+
+```
+gem-publish: Nothing built or pushed. There are directories whose HEAD isn't the tag of the version they'd build:
+monotonic.rb
+ v0.5.0 isn't a tag.
+duration.rb
+ v0.3.1 is 4f1c2a9e7b30, but HEAD is 9d0e6b1c5a72.
+```
+
+The branch doesn't matter, only the commit, so an older tagged version can be published from a `git worktree` checked out at its tag, on a detached `HEAD`:
+
+```sh
+git worktree add ../duration.rb-0.3.0 v0.3.0
+gem-publish ../duration.rb-0.3.0
+git worktree remove ../duration.rb-0.3.0
+```
+
+Like the check for uncommitted files, it's all or nothing, and every directory's problem is reported at once.
+
 ### Multifactor authentication
 
 Where more than one gem was built in total, `gem-publish` asks for an OTP code once and passes it to each push with `--otp`:
@@ -113,7 +135,7 @@ Naming them all again is safe but noisy — RubyGems refuses to accept a version
 ruby test/gem-publish_test.rb
 ```
 
-Each case runs in a temporary directory holding no gemspec, so nothing is built or pushed.
+Each case runs in a temporary directory, so nothing is pushed. Where a case has a gemspec, as the tag cases do, a stand-in `gem` on the `PATH` fails every push.
 
 
 ## Contributing

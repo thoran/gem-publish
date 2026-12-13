@@ -1,8 +1,8 @@
 #!/usr/bin/env ruby
 # gem-publish
 
-# 20261029
-# 0.7.0
+# 20261213
+# 0.8.0
 
 require 'fileutils'
 require 'open3'
@@ -147,6 +147,46 @@ def check_clean
   exit 1
 end
 
+def commit_of(revision)
+  output, status = Open3.capture2e('git', 'rev-parse', '--verify', '--quiet', "#{revision}^{commit}")
+  status.success? ? output.chomp : nil
+end
+
+def versions_in(directory)
+  specifications[directory].map{|specification| specification.version.to_s}.uniq
+end
+
+def tag_mismatch(version, head)
+  tag = "v#{version}"
+  tagged = commit_of(tag)
+  if tagged.nil?
+    "#{tag} isn't a tag."
+  elsif tagged != head
+    "#{tag} is #{tagged[0, 12]}, but HEAD is #{head ? head[0, 12] : 'no commit'}."
+  end
+end
+
+def mismatches_in(directory)
+  Dir.chdir(directory) do
+    head = commit_of('HEAD')
+    versions_in(directory).map{|version| tag_mismatch(version, head)}.compact
+  end
+end
+
+def untagged
+  @untagged ||= directories.to_h{|directory| [directory, mismatches_in(directory)]}.reject{|directory, mismatches| mismatches.empty?}
+end
+
+def check_tagged
+  return if untagged.empty?
+  $stderr.puts "gem-publish: Nothing built or pushed. There are directories whose HEAD isn't the tag of the version they'd build:"
+  untagged.each do |directory, mismatches|
+    $stderr.puts directory
+    mismatches.each{|mismatch| $stderr.puts ' ' + mismatch}
+  end
+  exit 1
+end
+
 def built_gems
   @built_gems ||= []
 end
@@ -209,6 +249,7 @@ end
 def main
   check_switches
   check_clean
+  check_tagged
   build_gems
   ask_for_otp if several_gems_built?
   push_gems

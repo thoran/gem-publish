@@ -1,5 +1,17 @@
 # gem-publish/CHANGELOG
 
+## 20261213
+
+0.8.0: Refuse unless each directory's HEAD is the commit tagged v<version>.
+
+1. ~ bin/gem-publish: + commit_of(), + versions_in(), + tag_mismatch(), + mismatches_in(), + untagged(), + check_tagged(), which stops the run, naming each directory, its version and what was found, where the tag v<version> of any gemspec built there is missing or isn't HEAD. A clean checkout of the next version, committed on its branch but not merged or tagged, passed check_clean() and would have been built and pushed.
+2. The branch isn't checked, so an older version can still be published from a worktree detached at its tag.
+3. ~ main(): calls check_tagged() after check_clean(), before anything is built.
+4. ~ test/gem-publish_test.rb: + tests for an untagged version, a tag on another commit, the next version committed on its branch, gemspecs giving different versions, and the tagged commit on a branch or detached; - the date line.
+5. ~ bin/gem-publish: /0.7.0/0.8.0/, and the date.
+6. ~ README.md: + Untagged versions, and the check in the description and under testing.
+7. ~ TODO: 1, for what 0.8.0 checks; + 4, reading the one-time code from a command given in the config; + 5, using a security key instead; + 6, reading the API key from the encrypted store.
+
 ## 20261029
 
 0.7.0: + -h and --help, and refuse any other switch, rather than taking either as a directory.
